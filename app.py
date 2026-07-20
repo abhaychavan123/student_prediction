@@ -5,19 +5,38 @@ from flask import Flask, request, render_template_string
 
 app = Flask(__name__)
 
-# Load the trained SVM model
-MODEL_PATH = os.path.join(os.path.dirname(__file__), "svm_model.pkl")
+# Dynamically locate the model file regardless of current working directory or case
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+# Try loading uppercase first (matches your actual pickled filename), fallback to lower
+possible_paths = [
+    os.path.join(BASE_DIR, "SVM_model.pkl"),
+    os.path.join(BASE_DIR, "svm_model.pkl")
+]
+
+MODEL_PATH = None
+for path in possible_paths:
+    if os.path.exists(path):
+        MODEL_PATH = path
+        break
+
+if not MODEL_PATH:
+    raise FileNotFoundError(
+        f"Model file not found! Checked locations: {possible_paths}. "
+        "Please make sure SVM_model.pkl is committed to your Git repository."
+    )
+
 with open(MODEL_PATH, "rb") as f:
     model = pickle.load(f)
 
-# HTML Template with modern animated CSS (embedded)
+# HTML Layout with embedded CSS and modern subtle animations
 HTML_LAYOUT = """
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Student Performance Prediction</title>
+    <title>SVM Prediction Dashboard</title>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
     <style>
         * {
@@ -28,7 +47,7 @@ HTML_LAYOUT = """
         }
 
         body {
-            background: linear-gradient(-45deg, #ee7752, #e73c7e, #23a6d5, #23d5ab);
+            background: linear-gradient(-45deg, #1f1c2c, #928dab, #23a6d5, #23d5ab);
             background-size: 400% 400%;
             animation: gradientBG 15s ease infinite;
             min-height: 100vh;
@@ -45,36 +64,36 @@ HTML_LAYOUT = """
         }
 
         .container {
-            background: rgba(255, 255, 255, 0.15);
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
-            border: 1px solid rgba(255, 255, 255, 0.2);
+            background: rgba(255, 255, 255, 0.12);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.25);
             border-radius: 20px;
-            padding: 30px 40px;
+            padding: 35px 40px;
             width: 100%;
-            max-width: 650px;
-            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.37);
-            animation: floatIn 1s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            max-width: 680px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+            animation: floatIn 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275);
         }
 
         @keyframes floatIn {
-            0% { opacity: 0; transform: translateY(40px) scale(0.95); }
+            0% { opacity: 0; transform: translateY(30px) scale(0.96); }
             100% { opacity: 1; transform: translateY(0) scale(1); }
         }
 
         h2 {
             text-align: center;
             color: #ffffff;
-            margin-bottom: 20px;
+            margin-bottom: 25px;
             font-weight: 700;
             letter-spacing: 1px;
-            text-shadow: 0 2px 4px rgba(0,0,0,0.2);
+            text-shadow: 0 2px 5px rgba(0,0,0,0.3);
         }
 
         .grid-container {
             display: grid;
             grid-template-columns: 1fr 1fr;
-            gap: 15px;
+            gap: 16px;
         }
 
         .form-group {
@@ -89,30 +108,30 @@ HTML_LAYOUT = """
         label {
             color: #ffffff;
             font-size: 0.85rem;
-            margin-bottom: 5px;
+            margin-bottom: 6px;
             font-weight: 600;
-            text-shadow: 0 1px 2px rgba(0,0,0,0.1);
+            text-shadow: 0 1px 3px rgba(0,0,0,0.2);
         }
 
         input, select {
             padding: 10px 14px;
             border-radius: 10px;
-            border: 1px solid rgba(255, 255, 255, 0.4);
-            background: rgba(255, 255, 255, 0.25);
-            color: #fff;
+            border: 1px solid rgba(255, 255, 255, 0.35);
+            background: rgba(255, 255, 255, 0.2);
+            color: #ffffff;
             font-size: 0.95rem;
             outline: none;
             transition: all 0.3s ease;
         }
 
-        input::placeholder { color: rgba(255, 255, 255, 0.7); }
+        input::placeholder { color: rgba(255, 255, 255, 0.65); }
 
-        option { background: #23a6d5; color: #fff; }
+        option { background: #23a6d5; color: #ffffff; }
 
         input:focus, select:focus {
-            background: rgba(255, 255, 255, 0.4);
+            background: rgba(255, 255, 255, 0.35);
             border-color: #ffffff;
-            box-shadow: 0 0 10px rgba(255,255,255,0.5);
+            box-shadow: 0 0 12px rgba(255, 255, 255, 0.4);
             transform: translateY(-2px);
         }
 
@@ -123,34 +142,34 @@ HTML_LAYOUT = """
             border: none;
             border-radius: 12px;
             background: #ffffff;
-            color: #333;
-            font-weight: 600;
+            color: #1f1c2c;
+            font-weight: 700;
             font-size: 1rem;
             cursor: pointer;
             transition: all 0.3s ease;
-            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.25);
         }
 
         .submit-btn:hover {
             transform: translateY(-3px) scale(1.02);
-            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
-            background: #f0f0f0;
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.35);
+            background: #f4f4f4;
         }
 
         .result-card {
             margin-top: 25px;
-            padding: 15px;
+            padding: 16px;
             border-radius: 12px;
             text-align: center;
-            background: rgba(255, 255, 255, 0.9);
-            color: #333;
-            font-weight: 600;
+            background: rgba(255, 255, 255, 0.92);
+            color: #1f1c2c;
+            font-weight: 700;
             animation: pulse 1.5s infinite alternate;
         }
 
         @keyframes pulse {
             0% { transform: scale(1); }
-            100% { transform: scale(1.03); }
+            100% { transform: scale(1.02); }
         }
 
         @media(max-width: 600px) {
@@ -246,7 +265,6 @@ def home():
 @app.route("/predict", methods=["POST"])
 def predict():
     try:
-        # Get data from form inputs
         data = [
             float(request.form["gender"]),
             float(request.form["age"]),
@@ -259,12 +277,10 @@ def predict():
             float(request.form["final_score"]),
         ]
         
-        # Reshape input for sklearn prediction
         input_array = np.array([data])
         prediction = model.predict(input_array)
         
-        result = str(prediction[0])
-        return render_template_string(HTML_LAYOUT, prediction_text=result)
+        return render_template_string(HTML_LAYOUT, prediction_text=str(prediction[0]))
     
     except Exception as e:
         return render_template_string(HTML_LAYOUT, prediction_text=f"Error: {str(e)}")
